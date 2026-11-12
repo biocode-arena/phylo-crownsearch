@@ -22,12 +22,12 @@ Rank 14 of 24 in the phylo Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How CrownSearch works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot.*
 
-It classifies the alignment as nucleotide when at least 85 percent of non-gap characters are A, C, G, T, U or N and under 2 percent are protein-only letters, merges identical columns into weighted patterns, and uses GTR+G4 (initial exchangeabilities 1.0, 2.5, 1.0, 1.0, 2.5, 1.0, empirical base frequencies) or LG+G4, with 4 gamma categories and initial alpha 0.8.
-The start tree is a variance-weighted BIONJ tree built from pairwise ML distances read from a 64-point log-spaced lookup table (t from 1e-5 to 6.0), with 32 candidate partners per row and a candidate cache when N exceeds 600.
-Likelihoods use conditional vectors with a movable virtual root, gap short-circuiting and Newton-Raphson branch optimization.
-Search runs NNI sweeps in which each of the two alternative quartet topologies gets a joint branch re-optimization only if its likelihood lies within 3.5 log-likelihood units of the current value, and a swap is accepted for a gain above 1e-4, then SPR sweeps; alpha, GTR rates (two rounds) or LG versus empirical frequencies are refitted on the tree.
-The number of rounds and the SPR radius depend on N: for N up to 200 there are 10 rounds with radius 8; up to 2000 there are 6 rounds with radius 6 or 4; above 2000 there are 4 rounds with radius 4, or 3 when patterns times states exceeds 25000.
-For N above 2500 the second BIONJ start under the fitted model is skipped, for N above 3000 SPR runs only in rounds 0 and 1 (radius 3 in round 1), and the time budget is 28000 s instead of 4500 s, checked only between sweeps; a tree is written to the output file after every stage.
+- Evaluate GTR+G4 or LG+G4 with 4 gamma categories and initial alpha 0.8
+- Build variance-weighted BIONJ from pairwise ML distances on a 64-point log-spaced table (t from 1e-5 to 6.0)
+- Re-optimize NNI alternatives within 3.5 log-likelihood units of the current tree, accepting gains above 1e-4
+- Follow NNI with SPR, refitting alpha, GTR rates or LG versus empirical frequencies on the tree
+- Skip the second BIONJ start above 2500 taxa and limit SPR to rounds 0 and 1 above 3000 taxa
+- Write a tree to the output file after every stage
 
 ## Design compared with established tools
 
