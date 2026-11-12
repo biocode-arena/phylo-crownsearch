@@ -1,0 +1,756 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "CrownSearch",
+  "category": "phylo",
+  "source": {
+    "files": [
+      "build.sh",
+      "run.sh",
+      "src/alignment.hpp",
+      "src/distance_nj.hpp",
+      "src/main.cpp",
+      "src/models.hpp",
+      "src/tree_ml.hpp"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "alignment",
+      "label": "Alignment",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "stages": [
+    {
+      "id": "encode",
+      "title": "Encode and compress sites",
+      "detail": "Count N taxa and state frequencies (+1); merge equal columns; keep one if all are missing.",
+      "methods": [
+        "substitution_model/state_frequencies/state_frequency_estimation"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "alignment"
+      ],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            27,
+            27
+          ],
+          "snippet": "aln.load_fasta(msa_path);"
+        },
+        {
+          "file": "src/alignment.hpp",
+          "lines": [
+            194,
+            194
+          ],
+          "snippet": "emp_pi.assign(S, 1.0);"
+        },
+        {
+          "file": "src/alignment.hpp",
+          "lines": [
+            202,
+            202
+          ],
+          "snippet": "emp_pi[code] += 1.0;"
+        },
+        {
+          "file": "src/alignment.hpp",
+          "lines": [
+            266,
+            266
+          ],
+          "snippet": "pattern_weights.back() += 1;"
+        },
+        {
+          "file": "src/alignment.hpp",
+          "lines": [
+            221,
+            221
+          ],
+          "snippet": "if (col_order.empty() && raw_length > 0) {"
+        },
+        {
+          "file": "src/alignment.hpp",
+          "lines": [
+            222,
+            222
+          ],
+          "snippet": "col_order.push_back(0);"
+        }
+      ]
+    },
+    {
+      "id": "dna_model",
+      "title": "Set the DNA model",
+      "detail": "Use GTR with counted base frequencies; start gamma shape at 0.8.",
+      "methods": [
+        "substitution_model/nucleotide_model/general_time_reversible"
+      ],
+      "condition": "If DNA",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            50,
+            50
+          ],
+          "snippet": "model = make_gtr_model(aln.init_gtr_rates, pi4, 0.8);"
+        },
+        {
+          "file": "src/models.hpp",
+          "lines": [
+            237,
+            237
+          ],
+          "snippet": "double qij = R[i * S + j] * pi[j];"
+        }
+      ]
+    },
+    {
+      "id": "protein_model",
+      "title": "Set the protein model",
+      "detail": "Use the fixed LG matrix and its frequencies; start gamma shape at 0.8.",
+      "methods": [
+        "substitution_model/amino_acid_model/empirical_amino_acid_matrix"
+      ],
+      "condition": "If AA, N≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            52,
+            52
+          ],
+          "snippet": "model = make_lg_model(0.8);"
+        },
+        {
+          "file": "src/models.hpp",
+          "lines": [
+            397,
+            397
+          ],
+          "snippet": "m.pi.assign(LG_PI, LG_PI + 20);"
+        }
+      ]
+    },
+    {
+      "id": "distances",
+      "title": "Estimate pair distances",
+      "detail": "Search 64 log-spaced lengths, 0.0005–6; interpolate peaks and adjust for overlap.",
+      "methods": [
+        "distance_estimation/pairwise_distance/pairwise_sequence_distance"
+      ],
+      "condition": "If N≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            57,
+            57
+          ],
+          "snippet": "compute_pairwise_distances(aln, model, D_mat, V_mat);"
+        },
+        {
+          "file": "src/distance_nj.hpp",
+          "lines": [
+            42,
+            42
+          ],
+          "snippet": "constexpr int G = 64;"
+        },
+        {
+          "file": "src/distance_nj.hpp",
+          "lines": [
+            44,
+            44
+          ],
+          "snippet": "const double t_min = 0.0005;"
+        },
+        {
+          "file": "src/distance_nj.hpp",
+          "lines": [
+            45,
+            45
+          ],
+          "snippet": "const double t_max = 6.0;"
+        },
+        {
+          "file": "src/distance_nj.hpp",
+          "lines": [
+            263,
+            263
+          ],
+          "snippet": "d_ml = t_min * std::exp((best_g + delta) * log_ratio);"
+        },
+        {
+          "file": "src/distance_nj.hpp",
+          "lines": [
+            402,
+            402
+          ],
+          "snippet": "d_ml = w_obs * d_ml + (1.0 - w_obs) * 1.2;"
+        }
+      ]
+    },
+    {
+      "id": "join",
+      "title": "Join nearest neighbours",
+      "detail": "Join by adjusted distance and variance; cache 32 candidates per row if N>600.",
+      "methods": [
+        "starting_tree/distance_based/neighbor_joining"
+      ],
+      "condition": "If N≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            58,
+            58
+          ],
+          "snippet": "TreeTopology init_tree = build_bionj_tree(N, D_mat, V_mat);"
+        },
+        {
+          "file": "src/distance_nj.hpp",
+          "lines": [
+            475,
+            475
+          ],
+          "snippet": "float q = Di[j] - ui - u_vec[j];"
+        },
+        {
+          "file": "src/distance_nj.hpp",
+          "lines": [
+            445,
+            445
+          ],
+          "snippet": "constexpr int K_CAND = 32;"
+        },
+        {
+          "file": "src/distance_nj.hpp",
+          "lines": [
+            450,
+            450
+          ],
+          "snippet": "const bool use_cand_cache = (N > 600);"
+        },
+        {
+          "file": "src/distance_nj.hpp",
+          "lines": [
+            612,
+            612
+          ],
+          "snippet": "float lam = (vak + vbk > 1e-12f) ? (vbk / (vak + vbk)) : 0.5f;"
+        }
+      ]
+    },
+    {
+      "id": "initial",
+      "title": "Score and refine the tree",
+      "detail": "Use Felsenstein pruning; test both NNI swaps with local branch fitting and keep improvements.",
+      "methods": [
+        "likelihood_evaluation/exact_evaluation/felsenstein_pruning",
+        "likelihood_evaluation/approximate_evaluation/local_move_scoring"
+      ],
+      "condition": "If N≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            65,
+            65
+          ],
+          "snippet": "engine.update_all_clvs();"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            69,
+            69
+          ],
+          "snippet": "double cur_ll = engine.sweep_branches_and_nni(true, 2, nni_swaps);"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            286,
+            286
+          ],
+          "snippet": "float val = m0[idx] * m1[idx];"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            547,
+            547
+          ],
+          "snippet": "total_ll += w * (sc + std::log(F0));"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            802,
+            802
+          ],
+          "snippet": "if (branch_iters >= 2 && ll_swap1 > current_ll - 3.5) {"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            872,
+            872
+          ],
+          "snippet": "if (ll_swap1 > current_ll + 1e-4 && ll_swap1 >= ll_swap2) {"
+        }
+      ]
+    },
+    {
+      "id": "fit",
+      "title": "Fit rates and refine again",
+      "detail": "Fit four-rate gamma shape and DNA rates or protein frequencies; repeat the NNI sweep.",
+      "methods": [
+        "rate_heterogeneity/parametric_rate_distribution/discrete_gamma"
+      ],
+      "condition": "If N≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/models.hpp",
+          "lines": [
+            123,
+            123
+          ],
+          "snippet": "rates[k] = std::max(1e-8, 4.0 * (cuts[k + 1] - cuts[k]));"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            73,
+            73
+          ],
+          "snippet": "engine.optimize_model_parameters(true);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            74,
+            74
+          ],
+          "snippet": "cur_ll = engine.sweep_branches_and_nni(true, 3, nni_swaps);"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            1671,
+            1671
+          ],
+          "snippet": "const double alpha_grid[] = {0.2, 0.4, 0.7, 1.0, 1.5, 2.5, 5.0};"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            1709,
+            1709
+          ],
+          "snippet": "model.R[2 * 4 + 3] = model.R[3 * 4 + 2] = 1.0;"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            1747,
+            1747
+          ],
+          "snippet": "model.pi = aln.emp_pi;"
+        }
+      ]
+    },
+    {
+      "id": "restart",
+      "title": "Try a second starting tree",
+      "detail": "Recompute distances, join and refine under the fitted model; keep the higher likelihood.",
+      "methods": [],
+      "condition": "If 4≤N≤2500",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            78,
+            78
+          ],
+          "snippet": "if (N <= 2500) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            80,
+            80
+          ],
+          "snippet": "compute_pairwise_distances(aln, engine.model, D2, V2);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            81,
+            81
+          ],
+          "snippet": "TreeTopology tree2 = build_bionj_tree(N, D2, V2);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            91,
+            91
+          ],
+          "snippet": "double ll2 = engine.sweep_branches_and_nni(true, 3, swaps2);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            92,
+            92
+          ],
+          "snippet": "if (ll2 > saved_ll) {"
+        }
+      ]
+    },
+    {
+      "id": "nni",
+      "title": "Improve neighbouring splits",
+      "detail": "Test both NNI swaps each round r≥1; use 10 rounds for N≤200, 6 for N≤2000, else 4.",
+      "methods": [
+        "topology_search/local_rearrangement/nni_hill_climbing"
+      ],
+      "condition": "If N≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            115,
+            115
+          ],
+          "snippet": "for (int round = 0; round < max_rounds; ++round) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            119,
+            119
+          ],
+          "snippet": "cur_ll = engine.sweep_branches_and_nni(true, 3, swaps);"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            872,
+            872
+          ],
+          "snippet": "if (ll_swap1 > current_ll + 1e-4 && ll_swap1 >= ll_swap2) {"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            889,
+            889
+          ],
+          "snippet": "} else if (ll_swap2 > current_ll + 1e-4 && ll_swap2 > ll_swap1) {"
+        }
+      ]
+    },
+    {
+      "id": "screen_spr",
+      "title": "Score nearby regrafts",
+      "detail": "For N≤3000 or r<3, score shared observed patterns at 3 lengths within radius 3–8.",
+      "methods": [
+        "likelihood_evaluation/approximate_evaluation/local_move_scoring"
+      ],
+      "condition": "If N≥4; SPR due",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            125,
+            125
+          ],
+          "snippet": "if (N <= 3000 || round <= 1) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            127,
+            127
+          ],
+          "snippet": "cur_ll = engine.sweep_spr(cur_rad, spr_moves);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            105,
+            105
+          ],
+          "snippet": "int spr_radius = 6;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            107,
+            107
+          ],
+          "snippet": "spr_radius = 8;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            111,
+            111
+          ],
+          "snippet": "spr_radius = (ps_work <= 25000) ? 4 : 3;"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            1421,
+            1421
+          ],
+          "snippet": "if (!gp && !gab) {"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            1433,
+            1433
+          ],
+          "snippet": "const double tp_vals[3] = {"
+        }
+      ]
+    },
+    {
+      "id": "regraft",
+      "title": "Apply improving regrafts",
+      "detail": "Accept active-pattern gains above 0.001; refit three local branches using all patterns.",
+      "methods": [
+        "topology_search/local_rearrangement/spr_hill_climbing"
+      ],
+      "condition": "If N≥4; SPR due",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            1582,
+            1582
+          ],
+          "snippet": "if (best_x != -1 && best_active_ll > base_active_ll + 1e-3) {"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            1621,
+            1621
+          ],
+          "snippet": "tree.children[u] = {best_x, best_y, p};"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            1633,
+            1633
+          ],
+          "snippet": "tree.parent_len[best_x] = optimize_edge(get_view(best_x), get_temp_view(0), tree.parent_len[best_x], 3);"
+        }
+      ]
+    },
+    {
+      "id": "refit",
+      "title": "Refit the model once",
+      "detail": "Repeat model fitting; search budgets are 4,500 s for N≤2500 and 28,000 s otherwise.",
+      "methods": [],
+      "condition": "If N≥4, r=2 and time<half budget",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            131,
+            131
+          ],
+          "snippet": "if (round == 1 && elapsed_sec() < 0.5 * time_budget) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            132,
+            132
+          ],
+          "snippet": "engine.optimize_model_parameters(true);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            113,
+            113
+          ],
+          "snippet": "const double time_budget = (N <= 2500) ? 4500.0 : 28000.0;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            135,
+            135
+          ],
+          "snippet": "if (swaps == 0 && spr_moves == 0) {"
+        }
+      ]
+    },
+    {
+      "id": "finish",
+      "title": "Polish lengths and write tree",
+      "detail": "For N≥4, use bounded Newton steps; else use lengths 0.001 (N=1) or 0.05. Write Newick.",
+      "methods": [
+        "parameter_optimisation/univariate_search/newton_raphson"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            142,
+            142
+          ],
+          "snippet": "cur_ll = engine.sweep_branches_and_nni(false, 4, dummy_swaps);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            143,
+            143
+          ],
+          "snippet": "engine.write_newick(out_path);"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            669,
+            669
+          ],
+          "snippet": "step = -d1 / d2;"
+        },
+        {
+          "file": "src/tree_ml.hpp",
+          "lines": [
+            675,
+            675
+          ],
+          "snippet": "double t_new = std::clamp(t + step, 1e-6, 5.0);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            33,
+            33
+          ],
+          "snippet": "out << \"(\" << aln.taxa_names[0] << \":0.001);\\n\";"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            38,
+            38
+          ],
+          "snippet": "out << \"(\" << aln.taxa_names[0] << \":0.05,\" << aln.taxa_names[1] << \":0.05);\\n\";"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            43,
+            43
+          ],
+          "snippet": "out << \"(\" << aln.taxa_names[0] << \":0.05,\" << aln.taxa_names[1] << \":0.05,\""
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "encode"
+    ],
+    [
+      "dna_model",
+      "protein_model"
+    ],
+    [
+      "distances"
+    ],
+    [
+      "join"
+    ],
+    [
+      "initial"
+    ],
+    [
+      "fit"
+    ],
+    [
+      "restart"
+    ],
+    [
+      "nni"
+    ],
+    [
+      "screen_spr"
+    ],
+    [
+      "regraft"
+    ],
+    [
+      "refit"
+    ],
+    [
+      "finish"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 7,
+      "last_row": 10,
+      "label": "Up to 10/6/4 rounds; stop if no moves"
+    }
+  ],
+  "bypass": [],
+  "outputs": [
+    {
+      "id": "tree",
+      "label": "Inferred tree",
+      "format": "Newick"
+    }
+  ]
+}

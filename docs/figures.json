@@ -1,0 +1,27 @@
+{
+  "flow_has_accent_key": false,
+  "flow_stage_count": 13,
+  "flow_stage_titles": [
+    "Encode and compress sites",
+    "Set the DNA model",
+    "Set the protein model",
+    "Estimate pair distances",
+    "Join nearest neighbours",
+    "Score and refine the tree",
+    "Fit rates and refine again",
+    "Try a second starting tree",
+    "Improve neighbouring splits",
+    "Score nearby regrafts",
+    "Apply improving regrafts",
+    "Refit the model once",
+    "Polish lengths and write tree"
+  ],
+  "tool": "CrownSearch",
+  "category": "phylo",
+  "ontology_task": "phylo",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 26,
+  "tool_method_count": 11,
+  "ontology_outside_count": 0,
+  "ontology_alt": "CrownSearch ranks 14 of 24 in phylo (Combined 71.4, SOTA baseline 82.4). It uses 11 ontology methods; 0 are outside the reference library."
+}
